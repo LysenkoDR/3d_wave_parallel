@@ -1,0 +1,142 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[russian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{pdflscape}
+\usepackage{listings}
+
+\geometry{left=2.5cm,right=2.5cm,top=2cm,bottom=2cm}
+
+\onehalfspacing
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1cm}
+    
+    {\Large Московский государственный университет имени М.~В.~Ломоносова}
+    
+    \vspace{0.5cm}
+    
+    {\large Факультет вычислительной математики и кибернетики}
+    
+    \vspace{1.5cm}
+    
+    {\LARGE \textbf{Отчёт по курсу}}\\
+    \vspace{0.5cm}
+    {\LARGE \textbf{«Суперкомпьютерное моделирование и технологии»}}
+    
+    \vspace{1.5cm}
+    
+    {\Large \textbf{Численное решение трёхмерного гиперболического уравнения}}
+    
+    \vspace{2cm}
+    
+    \begin{flushright}
+        {\large Выполнил:}\\
+        {\large Студент группы 621}\\
+        {\large Лысенко Д.Р.}
+        
+        \vspace{0.5cm}
+        
+        {\large Преподаватель:}\\
+        {\large }
+    \end{flushright}
+    
+    \vfill
+    
+    {\large Москва, 2025}
+\end{titlepage}
+
+\tableofcontents
+
+\newpage
+
+\section{Результаты расчетов}
+
+\begin{landscape}
+\begin{table}[h]
+\centering
+\caption{Результаты расчетов для $L_x = L_y = L_z = 1$ (последовательный код)}
+\begin{tabular}{|c|c|c|c|}
+\hline
+Число точек сетки $N^3$ & Время решения $T$, мс & Погрешность $\delta$ \\
+\hline
+128$^3$ & 20724 & 2.3428e-08 \\
+256$^3$ & 164548 & 5.781e-09 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Результаты расчетов для $L_x = L_y = L_z = \pi$ (последовательный код)}
+\begin{tabular}{|c|c|c|c|}
+\hline
+Число точек сетки $N^3$ & Время решения $T$, мс & Погрешность $\delta$ \\
+\hline
+128$^3$ & 20765 & 2.3428e-08 \\
+256$^3$ & 164623 & 5.781e-09 \\
+\hline
+\end{tabular}
+\end{table}
+\end{landscape}
+
+\begin{landscape}
+\begin{table}[H]
+\centering
+\caption{Результаты расчетов для $L_x = L_y = L_z = 1$ (OpenMP код)}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+Число OpenMP нитей $N_p$ & Число точек сетки $N^3$ & Время решения $T$, мс & Ускорение $S$ & Погрешность $\delta$ \\
+\hline
+1 & 128$^3$ & 6327 & 3.27 & 2.34e-08 \\
+2 & 128$^3$ & 3337 & 6.21 & 2.34e-08 \\
+4 & 128$^3$ & 1792 & 11.56 & 2.34e-08 \\
+8 & 128$^3$ & 992 & 20.89 & 2.34e-08 \\
+16 & 128$^3$ & 739 & 28.04 & 2.34e-08 \\
+\hline
+2 & 256$^3$ & 25439 & 6.46 & 5.78e-09 \\
+4 & 256$^3$ & 14129 & 11.64 & 5.78e-09 \\
+8 & 256$^3$ & 7123 & 23.10 & 5.78e-09 \\
+16 & 256$^3$ & 4576 & 35.95 & 5.78e-09 \\
+32 & 256$^3$ & 3720 & 44.2 & 5.78e-09 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Результаты расчетов для $L_x = L_y = L_z = \pi$ (OpenMP код)}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+Число OpenMP нитей $N_p$ & Число точек сетки $N^3$ & Время решения $T$, мс & Ускорение $S$ & Погрешность $\delta$ \\
+\hline
+1 & 128$^3$ & 6368 & 3.26 & 2.34e-08 \\
+2 & 128$^3$ & 3357 & 6.18 & 2.34e-08 \\
+4 & 128$^3$ & 1824 & 11.38 & 2.34e-08 \\
+8 & 128$^3$ & 976 & 21.27 & 2.34e-08 \\
+16 & 128$^3$ & 741 & 28.02 & 2.34e-08 \\
+\hline
+2 & 256$^3$ & 25499 & 6.45 & 5.78e-09 \\
+4 & 256$^3$ & 13518 & 12.17 & 5.78e-09 \\
+8 & 256$^3$ & 7180 & 22.92 & 5.78e-09 \\
+16 & 256$^3$ & 4626 & 35.58 & 5.78e-09 \\
+32 & 256$^3$ & 3840 & 42.87 & 5.78e-09 \\
+\hline
+\end{tabular}
+\end{table}
+\end{landscape}
+
+\end{document}
