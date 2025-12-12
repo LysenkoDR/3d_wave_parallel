@@ -1,0 +1,9 @@
+main_simple
+main_openmp
+main_mpi
+main_openmp_mpi
+main_vis
+
+.venv
+
+tmp

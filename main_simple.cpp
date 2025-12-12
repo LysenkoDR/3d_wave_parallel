@@ -9,7 +9,8 @@ using namespace std;
 using namespace std::chrono;
 
 
-double algorithm(double L_X, double L_Y, double L_Z, 
+double algorithm(
+    double L_X, double L_Y, double L_Z, 
     double T, int N, int K) 
 {
     // Вычисляем шаги сетки
@@ -25,11 +26,19 @@ double algorithm(double L_X, double L_Y, double L_Z,
 
     double max_delta = 0.0;
 
-    // 4D массив: [time][x][y][z]
-    vector<vector<vector<vector<double>>>> u(3, 
-        vector<vector<vector<double>>>(N + 1,
-            vector<vector<double>>(N + 1,
-                vector<double>(N + 1, 0.0))));
+    // Три 3D массива для временных срезов
+    vector<vector<vector<double>>> u0(N + 1,
+        vector<vector<double>>(N + 1,
+            vector<double>(N + 1, 0.0)));
+    vector<vector<vector<double>>> u1 = u0;
+    vector<vector<vector<double>>> u2 = u0;
+
+    // Получить ссылку на нужный 3D-срез по n мод 3
+    auto get_slice = [&](int mod) -> vector<vector<vector<double>>>& {
+        if (mod == 0) return u0;
+        else if (mod == 1) return u1;
+        else return u2;
+    };
     
     // Аналитическое решение
     auto u_analytical = [&](double t, double x, double y, double z) {
@@ -43,9 +52,10 @@ double algorithm(double L_X, double L_Y, double L_Z,
 
     // Оператор Лапласа
     auto laplace = [&](int n, int i, int j, int k) {
-        return (u[n][i - 1][j][k] - 2 * u[n][i][j][k] + u[n][i + 1][j][k]) / (h_x * h_x) + 
-            (u[n][i][j - 1][k] - 2 * u[n][i][j][k] + u[n][i][j + 1][k]) / (h_y * h_y) +
-            (u[n][i][j][k - 1] - 2 * u[n][i][j][k] + u[n][i][j][k + 1]) / (h_z * h_z);
+        auto &s = get_slice(n);
+        return (s[i - 1][j][k] - 2 * s[i][j][k] + s[i + 1][j][k]) / (h_x * h_x) + 
+            (s[i][j - 1][k] - 2 * s[i][j][k] + s[i][j + 1][k]) / (h_y * h_y) +
+            (s[i][j][k - 1] - 2 * s[i][j][k] + s[i][j][k + 1]) / (h_z * h_z);
     };
 
     // Инициализация начальных условий
@@ -59,13 +69,13 @@ double algorithm(double L_X, double L_Y, double L_Z,
                 // Граничные условия первого рода (4)-(6)
                 if (!(i == 0 || i == N || j == 0 || j == N || k == 0 || k == N)) {
                     // Начальное условие (2)
-                    u[0][i][j][k] = sin(M_PI * x / L_X) *
-                                    sin(M_PI * y / L_Y) *
-                                    sin(M_PI * z / L_Z);
+                    get_slice(0)[i][j][k] = sin(M_PI * x / L_X) *
+                                            sin(M_PI * y / L_Y) *
+                                            sin(M_PI * z / L_Z);
                 }
                 
                 // Вычисление погрешности для начального условия
-                double delta = fabs(u[0][i][j][k] - u_analytical(0, x, y, z));
+                double delta = fabs(get_slice(0)[i][j][k] - u_analytical(0, x, y, z));
                 if (delta > max_delta) max_delta = delta;
             }
         }
@@ -80,13 +90,11 @@ double algorithm(double L_X, double L_Y, double L_Z,
                 double z = k * h_z;
                 
                 if (!(i == 0 || i == N || j == 0 || j == N || k == 0 || k == N)) {
-                    // u[1][i][j][k] = u[0][i][j][k] + 
-                    //             (a_squared * tau * tau / 2.0) * laplace(0, i, j, k);
-                    u[1][i][j][k] = u[0][i][j][k] + 
-                                (a_squared * tau * tau / 2.0) * coeff * u[0][i][j][k];
+                    get_slice(1)[i][j][k] = get_slice(0)[i][j][k] + 
+                                (a_squared * tau * tau / 2.0) * coeff * get_slice(0)[i][j][k];
                 }
                 
-                double delta = fabs(u[1][i][j][k] - u_analytical(tau, x, y, z));
+                double delta = fabs(get_slice(1)[i][j][k] - u_analytical(tau, x, y, z));
                 if (delta > max_delta) max_delta = delta;
             }
         }
@@ -105,12 +113,12 @@ double algorithm(double L_X, double L_Y, double L_Z,
                     
                     if (!(i == 0 || i == N || j == 0 || j == N || k == 0 || k == N)) {
                         // Явная разностная схема
-                        u[n % 3][i][j][k] = 2.0 * u[(n - 1) % 3][i][j][k] - 
-                                        u[(n - 2) % 3][i][j][k] + 
+                        get_slice(n % 3)[i][j][k] = 2.0 * get_slice((n - 1) % 3)[i][j][k] - 
+                                        get_slice((n - 2) % 3)[i][j][k] + 
                                         a_squared * tau * tau * laplace((n - 1) % 3, i, j, k);
                     }
 
-                    double delta = fabs(u[n % 3][i][j][k] - u_analytical(t, x, y, z));
+                    double delta = fabs(get_slice(n % 3)[i][j][k] - u_analytical(t, x, y, z));
                     if (delta > max_delta) max_delta = delta;
                 }
             }
@@ -157,7 +165,6 @@ void parse_arguments(int argc, char* argv[],
 }
 
 int main(int argc, char* argv[]) {
-    // TODO: Проверка устойчивости схемы
 
     // Размеры пространства и времени
     double L_X = 1.0;
@@ -176,10 +183,15 @@ int main(int argc, char* argv[]) {
     
     auto end = steady_clock::now();
     auto running_time = duration_cast<milliseconds>(end - begin).count();
-    cout << "Parameters: L_X=L_Y=L_Z=" << L_Z 
-         << ", N=" << N << ", T=" << T << ", K=" << K << endl;
-    cout << "Max delta: " << max_delta << endl;
-    cout << "Running time: " << running_time << " ms" << endl;
+    
+    cout << "Simple" << endl;
+    cout << "Parameters:" << endl;
+    cout << "L_X=L_Y=L_Z=" << L_Z << endl;
+    cout << "N=" << N << endl;
+    cout << "T=" << T << endl;
+    cout << "K=" << K << endl;
+    cout << "Max delta=" << max_delta << endl;
+    cout << "Running time=" << running_time << endl;
     
     return 0;
 }
