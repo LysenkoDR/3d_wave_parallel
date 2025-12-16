@@ -1,3 +1,6 @@
+// main_simple.cpp
+// Простой последовательный вариант решения задачи
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

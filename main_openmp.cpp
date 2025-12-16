@@ -1,3 +1,6 @@
+// main_openmp.cpp
+// Параллельный вариант решения задачи с использованием OpenMP
+
 #include <omp.h>
 #include <math.h>
 #include <stdio.h>
@@ -10,13 +13,10 @@ using namespace std;
 using namespace std::chrono;
 
 
-double algorithm(int num_threads, 
+double algorithm( 
     double L_X, double L_Y, double L_Z, 
     double T, int N, int K) 
-{
-    // Устанавливает количество потоков, которые будут использоваться в параллельных регионах
-    omp_set_num_threads(num_threads);
-    
+{ 
     // Вычисляем шаги сетки
     double h_x = L_X / N;
     double h_y = L_Y / N;
@@ -136,15 +136,11 @@ double algorithm(int num_threads,
 }
 
 void parse_arguments(int argc, char* argv[],
-    int& num_threads,
     double& L_X, double& L_Y, double& L_Z, 
     double& T, int& N, int& K) 
 {
     for (int i = 1; i < argc; i++) {
         string arg = argv[i];
-        if (arg == "-threads" && i + 1 < argc) {
-            num_threads = atoi(argv[++i]);
-        }
         if (arg == "-L" && i + 1 < argc) {
             string value = argv[++i];
             if (value == "pi") {
@@ -165,7 +161,6 @@ void parse_arguments(int argc, char* argv[],
         else if (arg == "-help") {
             cout << "Usage: " << argv[0] << " [options]" << endl;
             cout << "Options:" << endl;
-            cout << "  -threads        Number of OpenMP threads (default: 1)" << endl;
             cout << "  -L VALUE        Set space size Lx=Ly=Lz=VALUE (default: 1.0, use 'pi' for π)" << endl;
             cout << "  -N VALUE        Grid size N (default: 128)" << endl;
             cout << "  -T VALUE        Total time T (default: 0.01)" << endl;
@@ -176,8 +171,6 @@ void parse_arguments(int argc, char* argv[],
 }
 
 int main(int argc, char* argv[]) {
-    int num_threads = 1;
-
     // Размеры пространства и времени
     double L_X = 1.0;
     double L_Y = 1.0;
@@ -187,18 +180,17 @@ int main(int argc, char* argv[]) {
     int N = 128;
     int K = 20;
 
-    parse_arguments(argc, argv, num_threads, L_X, L_Y, L_Z, T, N, K);
+    parse_arguments(argc, argv, L_X, L_Y, L_Z, T, N, K);
 
     auto begin = steady_clock::now();
     
-    double max_delta = algorithm(num_threads, L_X, L_Y, L_Z, T, N, K);
+    double max_delta = algorithm(L_X, L_Y, L_Z, T, N, K);
     
     auto end = steady_clock::now();
     auto running_time = duration_cast<milliseconds>(end - begin).count();
     
     cout << "OpenMP" << endl;
     cout << "Parameters:" << endl;
-    cout << "Threads=" << num_threads << endl;
     cout << "L_X=L_Y=L_Z=" << L_Z << endl;
     cout << "N=" << N << endl;
     cout << "T=" << T << endl;
