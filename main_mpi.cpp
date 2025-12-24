@@ -2,35 +2,34 @@
 // Параллельный вариант решения задачи с использованием MPI
 
 #include <mpi.h>
-#include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <iostream>
-#include <vector>
-#include <algorithm>
-#include <string>
+#include "utils.hpp"
+#include "functions.hpp"
 
 using namespace std;
 
 
-double algorithm(
-    double L_X, double L_Y, double L_Z, 
-    double T, int N, int K) 
+double algorithm(double L, double T, int N, int K) 
 {
     int rank, size;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &size);
 
     // Вычисляем шаги сетки
-    double h_x = L_X / N;
-    double h_y = L_Y / N;
-    double h_z = L_Z / N;
-    double tau = T / K;
+    const double L_X = L;
+    const double L_Y = L;
+    const double L_Z = L;
+    const double h_x = L_X / N;
+    const double h_y = L_Y / N;
+    const double h_z = L_Z / N;
+    const double tau = T / K;
 
     // Параметр из таблицы
-    double a_squared = (L_X*L_X * L_Y*L_Y * L_Z*L_Z) / 
-                      (L_X*L_X*L_Y*L_Y + L_X*L_X*L_Z*L_Z + L_Y*L_Y*L_Z*L_Z);
-    double a_t = M_PI;
+    const double a_squared = compute_a_squared(L_X, L_Y, L_Z);
+    const double a_t = M_PI;
+    const double coeff = compute_coeff(L_X, L_Y, L_Z);
+
+    double local_max_delta = 0.0;
 
     // Декартова топология (все направления — не периодические)
     int dims[3] = {0, 0, 0};
@@ -74,24 +73,21 @@ double algorithm(
     vector<double> s_neg_z(N_x * N_y), r_neg_z(N_x * N_y);
     vector<double> s_pos_z(N_x * N_y), r_pos_z(N_x * N_y);
 
-    // Три временных слоя
-    auto init3D = [&](int nx, int ny, int nz) {
-        return vector<vector<vector<double>>>(nx,
-               vector<vector<double>>(ny,
-                   vector<double>(nz, 0.0)));
+    // Три 3D массива для временных срезов
+    auto u0 = init_3d(N_x, N_y, N_z);
+    auto u1 = init_3d(N_x, N_y, N_z);
+    auto u2 = init_3d(N_x, N_y, N_z);
+
+    /// @brief Cсылка на нужный 3D-срез по n % 3
+    auto get_slice = [&](int mod) -> Grid3D& {
+        return (mod == 0) ? u0 : ((mod == 1) ? u1 : u2);
     };
 
-    auto u0 = init3D(N_x, N_y, N_z);
-    auto u1 = init3D(N_x, N_y, N_z);
-    auto u2 = init3D(N_x, N_y, N_z);
-
-    auto get = [&](int mod) -> vector<vector<vector<double>>>& {
-        if (mod == 0) return u0;
-        if (mod == 1) return u1;
-        return u2;
-    };
-
-    // Аналитическая функция
+    /// @brief Аналитическое решение волнового уравнения
+    /// @param t Время
+    /// @param x Координата x
+    /// @param y Координата y
+    /// @param z Координата z
     auto u_analytical = [&](double t, double x, double y, double z) {
         return sin(M_PI * x / L_X) *
                sin(M_PI * y / L_Y) *
@@ -99,9 +95,7 @@ double algorithm(
                cos(a_t * t);
     };
 
-    double coeff = - M_PI * M_PI * (1.0/(L_X*L_X) + 1.0/(L_Y*L_Y) + 1.0/(L_Z*L_Z));
-
-    // === Инициализация u0 ===
+    // Инициализация начальных условий
     for (int i = 0; i < N_x; ++i) {
         for (int j = 0; j < N_y; ++j) {
             for (int k = 0; k < N_z; ++k) {
@@ -113,17 +107,16 @@ double algorithm(
                 if (gi == 0 || gi == N || gj == 0 || gj == N || gk == 0 || gk == N) {
                     continue;
                 }
-
                 double x = gi * h_x;
                 double y = gj * h_y;
                 double z = gk * h_z;
-                get(0)[i][j][k] = u_analytical(0, x, y, z);
+                u0[i][j][k] = u_analytical(0, x, y, z);
             }
         }
     }
 
-    // === Функция обмена ячейками ===
-    auto exchange = [&](const vector<vector<vector<double>>>& u) {
+    // Функция обмена ячейками
+    auto exchange = [&](const Grid3D& u) {
         // Обмен по x
         for (int j = 0; j < N_y; ++j)
             for (int k = 0; k < N_z; ++k) {
@@ -158,8 +151,8 @@ double algorithm(
                      r_neg_z.data(), N_x * N_y, MPI_DOUBLE, rank_z_n, 6, cart_comm, MPI_STATUS_IGNORE);
     };
 
-    // === Лапласиан с учётом ghost-ячеек ===
-    auto laplace = [&](const vector<vector<vector<double>>>& u, int i, int j, int k) {
+    // Лапласиан с учётом ghost-ячеек 
+    auto laplace = [&](const Grid3D& u, int i, int j, int k) {
         double nx = (i == 0) ? r_neg_x[j * N_z + k] : u[i-1][j][k];
         double px = (i == N_x-1) ? r_pos_x[j * N_z + k] : u[i+1][j][k];
         double ny = (j == 0) ? r_neg_y[i * N_z + k] : u[i][j-1][k];
@@ -172,8 +165,7 @@ double algorithm(
                (nz - 2*u[i][j][k] + pz) / (h_z*h_z);
     };
 
-    // === Вычисление u1 ===
-    double local_max_delta = 0.0;
+    // Вычисление u^1
     exchange(u0);
     for (int i = 0; i < N_x; ++i) {
         for (int j = 0; j < N_y; ++j) {
@@ -182,29 +174,25 @@ double algorithm(
                 int gj = y_start + j;
                 int gk = z_start + k;
 
-                if (gi == 0 || gi == N || gj == 0 || gj == N || gk == 0 || gk == N) {
-                    get(1)[i][j][k] = 0.0;
-                } else {
-                    double x = gi * h_x;
-                    double y = gj * h_y;
-                    double z = gk * h_z;
-                    double exact1 = u_analytical(tau, x, y, z);
-                    double lap = laplace(u0, i, j, k);
-                    get(1)[i][j][k] = get(0)[i][j][k] + (a_squared * tau * tau / 2.0) * coeff * get(0)[i][j][k];
-                    local_max_delta = max(local_max_delta, fabs(get(1)[i][j][k] - exact1));
+                if (!(gi == 0 || gi == N || gj == 0 || gj == N || gk == 0 || gk == N)) {
+                    u1[i][j][k] = u0[i][j][k] + (a_squared * tau * tau / 2.0) * coeff * u0[i][j][k];
                 }
+                double x = gi * h_x;
+                double y = gj * h_y;
+                double z = gk * h_z;
+                double delta = fabs(u1[i][j][k] - u_analytical(tau, x, y, z));
+                local_max_delta = max(local_max_delta, delta);
             }
         }
     }
 
-    // === Основной цикл по времени (n = 2..K) ===
+    // Основной цикл по времени
     for (int n = 2; n <= K; ++n) {
         double t = n * tau;
-        auto& prev = get((n-1) % 3);
-        exchange(prev);
-
-        auto& curr = get(n % 3);
-        auto& prev2 = get((n-2) % 3);
+        auto& u_prev = get_slice((n-1) % 3);
+        exchange(u_prev);
+        auto& u_prev2 = get_slice((n-2) % 3);
+        auto& u_curr = get_slice(n % 3);
 
         for (int i = 0; i < N_x; ++i) {
             for (int j = 0; j < N_y; ++j) {
@@ -213,17 +201,16 @@ double algorithm(
                     int gj = y_start + j;
                     int gk = z_start + k;
 
-                    if (gi == 0 || gi == N || gj == 0 || gj == N || gk == 0 || gk == N) {
-                        curr[i][j][k] = 0.0;
-                    } else {
-                        double x = gi * h_x;
-                        double y = gj * h_y;
-                        double z = gk * h_z;
-                        double lap = laplace(prev, i, j, k);
-                        curr[i][j][k] = 2.0 * prev[i][j][k] - prev2[i][j][k] +
-                                        a_squared * tau * tau * lap;
-                        local_max_delta = max(local_max_delta, fabs(curr[i][j][k] - u_analytical(t, x, y, z)));
+                    if (!(gi == 0 || gi == N || gj == 0 || gj == N || gk == 0 || gk == N)) {
+                        u_curr[i][j][k] = 2.0 * u_prev[i][j][k] - 
+                                        u_prev2[i][j][k] + 
+                                        a_squared * tau * tau * laplace(u_prev, i, j, k);
                     }
+                    double x = gi * h_x;
+                    double y = gj * h_y;
+                    double z = gk * h_z;
+                    double delta = fabs(u_curr[i][j][k] - u_analytical(t, x, y, z));
+                    local_max_delta = max(local_max_delta, delta);
                 }
             }
         }
@@ -236,41 +223,6 @@ double algorithm(
     return max_delta;
 }
 
-void parse_arguments(int argc, char* argv[], 
-    double& L_X, double& L_Y, double& L_Z, 
-    double& T, int& N, int& K) 
-{
-    for (int i = 1; i < argc; i++) {
-        string arg = argv[i];
-        
-        if (arg == "-L" && i + 1 < argc) {
-            string value = argv[++i];
-            if (value == "pi") {
-                L_X = L_Y = L_Z = M_PI;
-            } else {
-                L_X = L_Y = L_Z = stod(value);
-            }
-        }
-        else if (arg == "-N" && i + 1 < argc) {
-            N = stoi(argv[++i]);
-        }
-        else if (arg == "-T" && i + 1 < argc) {
-            T = stod(argv[++i]);
-        }
-        else if (arg == "-K" && i + 1 < argc) {
-            K = stoi(argv[++i]);
-        }
-        else if (arg == "-help") {
-            cout << "Usage: " << argv[0] << " [options]" << endl;
-            cout << "Options:" << endl;
-            cout << "  -L VALUE        Set space size Lx=Ly=Lz=VALUE (default: 1.0, use 'pi' for π)" << endl;
-            cout << "  -N VALUE        Grid size N (default: 128)" << endl;
-            cout << "  -T VALUE        Total time T (default: 0.01)" << endl;
-            cout << "  -K VALUE        Time steps K (default: 20)" << endl;
-            exit(0);
-        }
-    }
-}
 
 int main(int argc, char* argv[]) {
     MPI_Init(&argc, &argv);
@@ -278,32 +230,22 @@ int main(int argc, char* argv[]) {
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
 
     // Размеры пространства и времени
-    double L_X = 1.0;
-    double L_Y = 1.0;
-    double L_Z = 1.0;
+    double L = 1.0;
     double T = 0.01;
     // Количество итераций по пространству и времени (размер сетки)
     int N = 128;
     int K = 20;
 
-    parse_arguments(argc, argv, L_X, L_Y, L_Z, T, N, K);
+    parse_arguments(argc, argv, L, T, N, K);
 
     double begin;
     if (rank == 0) begin = MPI_Wtime();
-    
-    double max_delta = algorithm(L_X, L_Y, L_Z, T, N, K);
-    
+    double max_delta = algorithm(L, T, N, K);
     auto end = MPI_Wtime();
+
     auto running_time = end - begin;
     if (rank == 0) {
-        cout << "MPI" << endl;
-        cout << "Parameters:" << endl;
-        cout << "L_X=L_Y=L_Z=" << L_Z << endl;
-        cout << "N=" << N << endl;
-        cout << "T=" << T << endl;
-        cout << "K=" << K << endl;
-        cout << "Max delta=" << max_delta << endl;
-        cout << "Running time=" << running_time << endl;
+        print_parameters("MPI", L, T, N, K, max_delta, running_time);
     }
     
     MPI_Finalize();
