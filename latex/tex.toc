@@ -1,2 +1,11 @@
 \babel@toc {russian}{}\relax 
-\contentsline {section}{\numberline {1}Результаты расчетов}{2}{}%
+\contentsline {section}{\numberline {1}Математическая постановка задачи}{2}{}%
+\contentsline {section}{\numberline {2}Численный метод решения задачи}{2}{}%
+\contentsline {section}{\numberline {3}Программная реализация}{2}{}%
+\contentsline {section}{\numberline {4}Результаты расчётов}{3}{}%
+\contentsline {subsection}{\numberline {4.1}Последовательная реализация}{3}{}%
+\contentsline {subsection}{\numberline {4.2}OpenMP реализация}{4}{}%
+\contentsline {subsection}{\numberline {4.3}MPI реализация}{5}{}%
+\contentsline {subsection}{\numberline {4.4}Гибридная MPI+OpenMP реализация}{6}{}%
+\contentsline {subsection}{\numberline {4.5}Графики}{7}{}%
+\contentsline {section}{\numberline {5}Заключение}{9}{}%

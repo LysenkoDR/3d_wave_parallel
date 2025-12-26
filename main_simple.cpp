@@ -145,7 +145,7 @@ int main(int argc, char* argv[]) {
     double max_delta = algorithm(L, T, N, K);
     auto end = steady_clock::now();
 
-    auto running_time = duration_cast<milliseconds>(end - begin).count();
+    auto running_time = duration_cast<duration<double>>(end - begin).count();
     
     print_parameters("Simple", L, T, N, K, max_delta, running_time);
     

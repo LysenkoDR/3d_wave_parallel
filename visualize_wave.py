@@ -188,3 +188,48 @@ errors_path = output_dir / "wave_errors"
 output_path = output_dir / "vis_result"
 
 process_files(N, values_path, errors_path, output_path)
+
+# # === ПАРАМЕТРЫ ЭКСПЕРИМЕНТА ===
+# L = "pi"                # π
+# N = 16                  # сетка
+# T = 2.0                 # период
+# K = 200                 # шаги по времени
+# # ===========================================
+
+# exp_name = f"MPI_exp_L={str(L)}_N={str(N)}_T={str(T)}_K={str(K)}"
+# output_dir = Path("tmp") / exp_name
+# output_dir.mkdir(parents=True, exist_ok=True)
+
+# # Компиляция C++ (если бинарник отсутствует)
+# bin_path = Path("main_vis")
+
+# print("Компиляция C++ программы...")
+# result = subprocess.run([
+#     "mpicxx", "-std=c++17", "main_mpi_vis.cpp", "-O3", "-o", "main_mpi_vis", "-lm"
+# ])
+# if result.returncode != 0:
+#     print("Ошибка компиляции!")
+#     sys.exit(1)
+
+# # === Запуск ===
+# cmd = [
+#     "./main_mpi_vis",
+#     "--L", str(L),
+#     "--N", str(N),
+#     "--T", str(T),
+#     "--K", str(K),
+#     "--output_dir", str(output_dir)
+# ]
+# print(f"Запуск: {' '.join(cmd)}")
+# result = subprocess.run(cmd)
+# if result.returncode != 0:
+#     print("Ошибка выполнения C++ программы!")
+#     sys.exit(1)
+
+# # === Визуализация ===
+
+# values_path = output_dir / "wave_values"
+# errors_path = output_dir / "wave_errors"
+# output_path = output_dir / "vis_result"
+
+# process_files(N, values_path, errors_path, output_path)
